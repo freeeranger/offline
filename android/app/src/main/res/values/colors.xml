@@ -1,0 +1,8 @@
+<resources>
+    <!-- The same as page and text in src/theme.ts. -->
+    <color name="page">#F5F5F2</color>
+    <color name="line">#0C0D10</color>
+    <color name="dot">#FFC83D</color>
+    <color name="icon_page">#0C0D10</color>
+    <color name="icon_line">#F4F5F2</color>
+</resources>

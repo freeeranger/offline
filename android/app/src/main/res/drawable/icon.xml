@@ -1,0 +1,13 @@
+<!-- A dot that has left its line, which runs off both sides of the icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/dot"
+        android:pathData="M54,37.125a11.812,11.812 0 1 1 0,23.625a11.812,11.812 0 1 1 0,-23.625Z" />
+    <path
+        android:fillColor="@color/icon_line"
+        android:pathData="M0,63.562H36.281a3.094,3.094 0 0 1 0,6.188H0ZM108,63.562H71.719a3.094,3.094 0 0 0 0,6.188H108Z" />
+</vector>
