@@ -65,9 +65,8 @@ internal class History private constructor(private val context: Context) : SQLit
         }
     }
 
-    /** Each day that's known, first to last: with what's in it, or only how long it was in some [apps]. */
-    fun days(apps: List<String>?, today: LocalDate): List<Past> {
-        val now = ScreenTime.on(context, today)
+    /** How long each day that's known was, first to last: in all or in some [apps]. */
+    fun totals(apps: List<String>?, today: LocalDate, now: Day = ScreenTime.on(context, today)): List<Past> {
         if (apps != null) {
             // Written out, as there can be more than Android lets a question have. They come from the app itself, but still.
             val among = apps.filter { it.matches(Regex("[\\w.]+")) }.joinToString(",") { "'$it'" }
@@ -76,14 +75,21 @@ internal class History private constructor(private val context: Context) : SQLit
                 arrayOf("$today"),
             ).use { row -> row.all { Past(LocalDate.parse(it.getString(0)), it.getLong(1)) } } + Past(today, apps.distinct().sumOf { now.apps[it] ?: 0 })
         }
+        return readableDatabase.rawQuery("SELECT date, total FROM day WHERE date < ? ORDER BY date", arrayOf("$today"))
+            .use { row -> row.all { Past(LocalDate.parse(it.getString(0)), it.getLong(1)) } } + Past(today, now.total)
+    }
+
+    /** The same, with what's in them if it's of all apps. */
+    fun days(apps: List<String>?, today: LocalDate): List<Past> {
+        val now = ScreenTime.on(context, today)
+        val totals = totals(apps, today, now)
+        if (apps != null) return totals
         val times = readableDatabase.rawQuery(
             "SELECT date, app, time FROM time WHERE date < ? AND time >= $MINUTE ORDER BY date, time DESC",
             arrayOf("$today"),
         ).use { row -> row.all { it.getString(0) to (it.getString(1) to it.getLong(2)) } }.groupBy({ it.first }, { it.second })
-        val past = readableDatabase.rawQuery("SELECT date, total FROM day WHERE date < ? ORDER BY date", arrayOf("$today"))
-            .use { row -> row.all { Past(LocalDate.parse(it.getString(0)), it.getLong(1), times[it.getString(0)].orEmpty()) } }
         val current = now.apps.toList().filter { (id, time) -> time >= MINUTE && Apps.find(context, id) != null }.sortedByDescending { it.second }
-        return past + Past(today, now.total, current)
+        return totals.map { Past(it.date, it.time, if (it.date == today) current else times["${it.date}"].orEmpty()) }
     }
 
     private fun <T> Cursor.all(read: (Cursor) -> T): List<T> = buildList { while (moveToNext()) add(read(this@all)) }

@@ -36,6 +36,8 @@ export const icons = {
   all: require('../assets/icons/all.png') as ImageSourcePropType,
   up: require('../assets/icons/up.png') as ImageSourcePropType,
   down: require('../assets/icons/down.png') as ImageSourcePropType,
+  goals: require('../assets/icons/goals.png') as ImageSourcePropType,
+  less: require('../assets/icons/less.png') as ImageSourcePropType,
   folder: require('../assets/icons/folder.png') as ImageSourcePropType,
   chat: require('../assets/icons/chat.png') as ImageSourcePropType,
   people: require('../assets/icons/people.png') as ImageSourcePropType,

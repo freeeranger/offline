@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/icons.mjs",
     "colors": "node scripts/tailwind.mjs",
+    "flames": "node scripts/flames.mjs",
     "nightly": "scripts/publish.sh --nightly"
   },
   "dependencies": {
@@ -41,7 +42,7 @@
   },
   "codegenConfig": {
     "name": "OfflineSpec",
-    "type": "modules",
+    "type": "all",
     "jsSrcsDir": "specs",
     "android": {
       "javaPackageName": "dev.freeranger.offline"

@@ -123,6 +123,7 @@ class HistoryTest {
         history.record(today)
         shadowOf(app.packageManager).deletePackage("chat")
         val days = history.days(null, today)
+        assertEquals(days.map { it.date to it.time }, history.totals(null, today).map { it.date to it.time })
         assertEquals(listOf(2L to listOf("maps" to 60L, "chat" to 10L), 1L to emptyList(), 0L to emptyList()), days.map { day ->
             (today.toEpochDay() - day.date.toEpochDay()) to day.apps.map { (id, time) -> id to time / 60_000 }
         })

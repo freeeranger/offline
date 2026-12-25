@@ -1,7 +1,8 @@
-import { Alert } from 'react-native';
+import { Alert, Animated } from 'react-native';
 import renderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import Offline, { type Back, type Updates } from '../specs/NativeOffline';
 import App from '../src/App';
+import { dateNow, plus } from '../src/days';
 import { fromIcon, palettes } from '../src/theme';
 
 jest.mock('../specs/NativeOffline', () => ({
@@ -15,6 +16,7 @@ jest.mock('../specs/NativeOffline', () => ({
     getScreenTimeToday: jest.fn(async () => 167 * 60_000),
     getDays: jest.fn(),
     getHistory: jest.fn(),
+    getTotals: jest.fn(),
     getApps: jest.fn(),
     getCategories: jest.fn(),
     saveCategories: jest.fn(),
@@ -464,7 +466,12 @@ test('follows the back gesture, and leaves the last one to Android', async () =>
   await openCategories();
   await slide();
 
-  await act(async () => { gesture({ phase: 'Start', progress: 0 }); gesture({ phase: 'Move', progress: 0.6 }); gesture({ phase: 'Cancel', progress: 0 }); });
+  // However far the finger goes, the page stays for the most part until it's let go of.
+  const pulled = jest.spyOn(Animated.Value.prototype, 'setValue');
+  await act(async () => { gesture({ phase: 'Start', progress: 0 }); gesture({ phase: 'Move', progress: 1 }); });
+  expect(pulled.mock.lastCall![0]).toBeCloseTo(0.25);
+  pulled.mockRestore();
+  await act(async () => gesture({ phase: 'Cancel', progress: 0 }));
   await slide();
   expect(words()).toContain('New category');
 
@@ -486,7 +493,7 @@ test('keeps the apps in a category from 1.2 that was changed', async () => {
   ];
   native.getCategories.mockReturnValue(JSON.stringify({ categories: given, apps: { d: '' } }));
   await start();
-  expect(saved()).toEqual({ categories: [{ id: 'social', name: 'Friends', icon: 'chat', color: 'yellow' }], apps: { a: 'social', d: '' }, colors: {} });
+  expect(saved()).toEqual({ categories: [{ id: 'social', name: 'Friends', icon: 'chat', color: 'yellow' }], apps: { a: 'social', d: '' }, colors: {}, goals: {} });
 });
 
 test('changes the theme', async () => {
@@ -522,4 +529,50 @@ test('leaves updates out where they cannot work', async () => {
   await start();
   await openSettings();
   expect(words()).not.toContain('Nightly');
+});
+
+const total = (...minutes: number[]) => minutes.map((time, at) => ({ date: plus(dateNow(), at + 1 - minutes.length), time: time * 60_000 }));
+
+test('sets a goal, which then has a fire on Home', async () => {
+  native.getTotals.mockImplementation(async apps => (apps ? total(30, 70, 50, 90) : total(300, 200, 200, 167)));
+  native.getScreenTimeToday.mockResolvedValue(167 * 60_000);
+  await start();
+  expect(native.getTotals).not.toHaveBeenCalled();
+  expect(words()).toContain('"today"');
+  await press(named('Goals'));
+  await slide();
+  expect(words()).toContain('Set a goal to light it');
+  await press(named('Everything'));
+  // At least half of the days stayed under what it starts with.
+  expect(words()).toContain('2 of the last 3');
+  await press(named('More'));
+  await press(done());
+  await slide();
+  expect(saved().goals).toEqual({ all: [{ from: dateNow(), limit: 225 }] });
+  expect(named('Everything').props.accessibilityLabel).toBe('Everything, 58 minutes left of 3 hours 45 minutes');
+  expect(words()).toContain('days in a row');
+  // Going back to Home.
+  await act(async () => gesture({ phase: 'Commit', progress: 1 }));
+  await slide();
+  expect(named('Goals').props.accessibilityLabel).toBe('Goals, 2 days in a row');
+  expect(words()).toContain('58m left today');
+  expect(pressable(props => props.accessibilityHint === 'Shows which apps').props.accessibilityLabel).toBe('2 hours 47 minutes of screen time today, 58 minutes left');
+});
+
+test('a goal for a category goes by its apps, and goes out when it is over', async () => {
+  native.getCategories.mockReturnValue(JSON.stringify({ ...own, goals: { 'own-1': [{ from: '2020-01-01', limit: 60 }] } }));
+  native.getTotals.mockResolvedValue(total(30, 20, 40, 50));
+  await start();
+  expect(native.getTotals).toHaveBeenLastCalledWith(['a', 'd']);
+  expect(words()).toContain('"today"');
+  await press(named('Goals'));
+  expect(named('Goals').props.accessibilityLabel).toBe('Goals, 3 days in a row');
+  expect(named('Social').props.accessibilityLabel).toBe('Social, 10 minutes left of 1 hour 0 minutes, 3 days in a row');
+  native.getTotals.mockResolvedValue(total(30, 20, 40, 61));
+  await act(async () => jest.advanceTimersByTime(15_000));
+  expect(named('Social').props.accessibilityLabel).toBe('Social, 1 minute over of 1 hour 0 minutes');
+  expect(words()).toContain('1m over today');
+  await press(named('Social'));
+  await press(named('Remove goal'));
+  expect(saved().goals).toEqual({});
 });

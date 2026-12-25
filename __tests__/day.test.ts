@@ -16,6 +16,7 @@ const first: Sorted = {
   ],
   apps: {},
   colors: {},
+  goals: {},
 };
 /** With each app in the category called its kind. */
 const names = (total: number, apps: ReturnType<typeof app>[]) => {
@@ -52,7 +53,7 @@ test('keeps what was saved, and starts empty from what it cannot read', () => {
   expect(read(JSON.stringify(own))).toEqual(own);
   expect(save(own, { id: 'own-1', name: 'Ours', icon: 'heart', color: 'pink' }).categories.at(-1)?.name).toBe('Ours');
   expect(read('{"categories":[{"id":"x","name":"X","icon":"later"}],"apps":{}}').categories[0]).toMatchObject({ icon: 'folder', color: 'yellow' });
-  for (const broken of ['', '{', 'null', '{"categories":1}', '{"categories":[]}']) expect(read(broken)).toEqual({ categories: [], apps: {}, colors: {} });
+  for (const broken of ['', '{', 'null', '{"categories":1}', '{"categories":[]}']) expect(read(broken)).toEqual({ categories: [], apps: {}, colors: {}, goals: {} });
 });
 
 test('drops the categories 1.2 came with, but not the ones that were used', () => {

@@ -39,6 +39,8 @@ const ICONS = {
   all: 'GridView',
   up: 'ArrowUp02',
   down: 'ArrowDown02',
+  goals: 'Fire',
+  less: 'MinusSign',
 };
 /** The ones a category can have, in the order they're offered. Names are saved on phones: add to them, don't change them. */
 const CATEGORY_ICONS = {

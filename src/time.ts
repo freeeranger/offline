@@ -32,3 +32,10 @@ export function share(ms: number, whole: number): string {
   const percent = whole > 0 ? Math.min(100, (100 * ms) / whole) : 0;
   return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`;
 }
+
+/** For a goal, in minutes: 4h, 1h 30m, 45m. */
+export const roundly = (minutes: number) =>
+  parts(minutes * MINUTE)
+    .filter(({ value }) => value !== '0')
+    .map(({ value, unit }) => value + unit)
+    .join(' ');

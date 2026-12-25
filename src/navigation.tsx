@@ -15,7 +15,13 @@ export type Route =
   /** Without an id it's a new one, starting with app in it. */
   | { name: 'category'; id?: string; app?: string }
   | { name: 'color'; of: Colored; value?: Color; onPick: (color: Color) => void }
-  | { name: 'sort'; app: App };
+  | { name: 'sort'; app: App }
+  | { name: 'goals' }
+  /** Of a category, or all. */
+  | { name: 'goal'; id: string };
+
+/** These come up from the bottom, over part of what's there. */
+const isSheet = ({ name }: Route) => name === 'sort' || name === 'goal';
 
 /** Something open over Home. */
 type Layer = {
@@ -23,7 +29,7 @@ type Layer = {
   route: Route;
   /** 0 when it's away, 1 once it's open. */
   slide: Animated.Value;
-  /** How far a finger has pulled it back out, 0 to 1. */
+  /** How far it's been pulled back out, 0 to 1. */
   pull: Animated.Value;
   /** Both together, which is how much of it shows: 0 when it's out of sight, 1 when it's in place. */
   there: ReturnType<typeof Animated.multiply>;
@@ -42,9 +48,20 @@ const LayerContext = createContext<Layer | undefined>(undefined);
 export const useLayer = () => useContext(LayerContext)!;
 
 const settle = Easing.bezier(0.2, 0, 0, 1);
+/**
+ * How far out the back gesture pulls it. That's only a look at what's below, so it stops partway however far the finger
+ * goes, and most of it comes early on. Letting go is what sends it away.
+ */
+const PEEK = 0.25;
+const follow = Easing.bezier(0, 0, 0, 1);
+const peek = (progress: number) => PEEK * follow(Math.min(1, Math.max(0, progress)));
 /** Back to rest after being let go of. */
 export const release = (value: Animated.Value) =>
   Animated.spring(value, { toValue: 0, stiffness: 420, damping: 41, mass: 1, useNativeDriver: true }).start();
+
+/** Whether a page is over all of this, so nothing in it needs to move. */
+const CoveredContext = createContext(false);
+export const useCovered = () => useContext(CoveredContext);
 
 /** Home, with pages and sheets coming in over it. */
 export function Navigation({ home, render }: { home: ReactNode; render: (route: Route) => ReactNode }) {
@@ -90,7 +107,7 @@ export function Navigation({ home, render }: { home: ReactNode; render: (route: 
       const pull = top()?.pull;
       if (phase === 'Commit') back();
       else if (phase === 'Cancel') pull && release(pull);
-      else pull?.setValue(progress);
+      else pull?.setValue(peek(progress));
     });
     return () => subscription.remove();
   }, [back]);
@@ -100,12 +117,13 @@ export function Navigation({ home, render }: { home: ReactNode; render: (route: 
 
   const navigation = useMemo(() => ({ open, back }), [open, back]);
   /** A screen reader only finds what's on top. */
-  const reach = (covered: boolean) => (covered ? 'no-hide-descendants' : 'auto');
+  const reach = (under: boolean) => (under ? 'no-hide-descendants' : 'auto');
+  const covered = (above: Layer[]) => above.some(({ route, arrived, leaving }) => arrived && !leaving && !isSheet(route));
   return (
     <NavigationContext.Provider value={navigation}>
       <View style={[styles.fill, { backgroundColor: colors.page }]}>
         <View style={styles.fill} importantForAccessibility={reach(depth > 0)}>
-          {home}
+          <CoveredContext.Provider value={covered(layers)}>{home}</CoveredContext.Provider>
         </View>
         {layers.map((layer, at) => (
           <View
@@ -115,7 +133,9 @@ export function Navigation({ home, render }: { home: ReactNode; render: (route: 
             style={StyleSheet.absoluteFill}
           >
             <LayerContext.Provider value={layer}>
-              {layer.route.name === 'sort' ? render(layer.route) : <Sliding>{render(layer.route)}</Sliding>}
+              <CoveredContext.Provider value={covered(layers.slice(at + 1))}>
+                {isSheet(layer.route) ? render(layer.route) : <Sliding>{render(layer.route)}</Sliding>}
+              </CoveredContext.Provider>
             </LayerContext.Provider>
           </View>
         ))}
@@ -124,7 +144,7 @@ export function Navigation({ home, render }: { home: ReactNode; render: (route: 
   );
 }
 
-/** A whole page. It comes in from the right, and goes back out there along with the finger. */
+/** A whole page. It comes in from the right, and goes back out there. */
 function Sliding({ children }: { children: ReactNode }) {
   const colors = useColors();
   const { there, enter } = useLayer();

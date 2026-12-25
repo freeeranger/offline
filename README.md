@@ -18,23 +18,33 @@ Shows today's screen time, big, in the middle of the screen. Android 12 and late
 - A chosen colour is one of twelve that suit both the dark and the light, or through the palette any other: all of Tailwind's, by
   eye or hex, or with an eyedropper out of the apps' own icons or a photo. Those stay exactly as chosen in both. From Android 17
   it can also use Android's own eyedropper, for anything on the screen.
-- Pages come in from the right and go back out there along with the finger, on Android 14 and later.
+- Pages come in from the right and go back out there. On Android 14 and later the back gesture first pulls them a quarter of
+  the way, to show what's below.
 - The history's arrow says how much more or less a day that was than the week before.
 - The history has every day by week, each split up like the strip: all of it, one category, or one app (from what opens when the app is tapped). A tap opens a
   day or a whole week as today's page does. Android only remembers a week or so, so offline writes each day down once it's over,
   also when it isn't opened. The first time it takes over what Android still has.
+- Everything and every category can have a goal: at most so long a day. The strip then has the room that's left, and the fire in
+  the corner opens the goals. How many days in a row a goal was met is in its fire, which grows after 3, 7, 14 and 30 days. The one
+  for everything is blue from then on, the others have their category's colour. Without a goal for everything, the corner has
+  the category that's been going for longest.
+- Today only counts once it's over, but going over the goal puts the fire out at once. Whole minutes count, so 4h 0m is still
+  within 4 hours. Days that nobody knows about neither count nor break it.
+- A day goes by the goal it had. The first goal also goes for the days before it, so there can be a streak right away.
 - It needs Usage access, which Android only lets you turn on by hand. Nothing it reads leaves the phone.
 
 ## What's where
 
 | | |
 |---|---|
-| `src/` | The screens: `Home.tsx`, `Day.tsx`, `History.tsx`, `Categories.tsx`, `Category.tsx`, `Ring.tsx`, `Sort.tsx` (an app's colour and category), `PickColor.tsx` (any colour, with `Spectrum.tsx` to pick by eye and `Eyedropper.tsx`), `Settings.tsx`. `Tabs.tsx` is what the history picks a category with. Colours and fonts are in `theme.ts` |
+| `src/` | The screens: `Home.tsx`, `Day.tsx`, `History.tsx`, `Categories.tsx`, `Category.tsx`, `Ring.tsx`, `Sort.tsx` (an app's colour and category), `PickColor.tsx` (any colour, with `Spectrum.tsx` to pick by eye and `Eyedropper.tsx`), `Goals.tsx` with `SetGoal.tsx`, `Settings.tsx`. `Tabs.tsx` is what the history picks a category with. Colours and fonts are in `theme.ts` |
 | `src/breakdown.ts` | What a day is split into, and which colour each part has. `Stack.tsx` draws that as a line: the strip, and the bars of the history |
 | `src/useCategories.tsx` | The categories and which app is in which, saved on the phone as JSON |
+| `src/streaks.ts` | What a goal is, when it's met and what counts as a streak. They're saved with the categories, and `useGoals.tsx` keeps them up to date |
 | `src/navigation.tsx` | Opening and closing pages, and following the back gesture |
 | `specs/NativeOffline.ts` | What JavaScript can ask of Android. React Native generates the bridge from it |
-| `android/app/src/main/java/` | The answers: `OfflineModule.kt`, `ScreenTime.kt` (the counting), `History.kt` (the days that are over, in a database), `Apps.kt` (names, pictures, their colours, and kinds), `Pictures.kt` (what the eyedropper reads from), `BackGesture.kt`, `Theme.kt` |
+| `android/app/src/main/java/` | The answers: `OfflineModule.kt`, `ScreenTime.kt` (the counting), `History.kt` (the days that are over, in a database), `Apps.kt` (names, pictures, their colours, and kinds), `Pictures.kt` (what the eyedropper reads from), `BackGesture.kt`, `Flames.kt`, `Theme.kt` |
+| `scripts/flames.mjs` | Draws the fire, frame by frame. After changing it, run `npm run flames`. `Flames.kt` shows it in any colour, and `src/Flame.tsx` puts the number in |
 | `scripts/tailwind.mjs` | Makes `src/tailwind.ts`. After updating Tailwind, run `npm run colors` |
 | `scripts/icons.mjs` | The icons, from Hugeicons only. Add a line there and run `npm run icons` |
 | `logo/` | The mark, for light and dark, and the icon. In the app they're `res/drawable/icon.xml` and `splash.xml` |

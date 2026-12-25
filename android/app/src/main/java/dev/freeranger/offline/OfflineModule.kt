@@ -83,7 +83,7 @@ class OfflineModule(private val context: ReactApplicationContext) : NativeOfflin
         val history = History.of(context)
         val today = LocalDate.now()
         history.record(today)
-        val past = history.days(apps?.let { all -> List(all.size()) { all.getString(it).orEmpty() } }, today)
+        val past = history.days(apps?.let(::ids), today)
         val days = Arguments.createArray()
         for (day in past) {
             val times = Arguments.createArray()
@@ -106,6 +106,22 @@ class OfflineModule(private val context: ReactApplicationContext) : NativeOfflin
             putArray("apps", known)
         }
     }
+
+    override fun getTotals(apps: ReadableArray?, promise: Promise) = answer(promise) {
+        val history = History.of(context)
+        val today = LocalDate.now()
+        history.record(today)
+        Arguments.createArray().apply {
+            for (day in history.totals(apps?.let(::ids), today)) {
+                pushMap(Arguments.createMap().apply {
+                    putString("date", "${day.date}")
+                    putDouble("time", day.time.toDouble())
+                })
+            }
+        }
+    }
+
+    private fun ids(apps: ReadableArray) = List(apps.size()) { apps.getString(it).orEmpty() }
 
     override fun getApps(promise: Promise) = answer(promise) {
         Arguments.createArray().apply { for (app in Apps.all(context)) pushMap(describe(app)) }
@@ -134,7 +150,7 @@ class OfflineModule(private val context: ReactApplicationContext) : NativeOfflin
     }
 
     override fun openApps(ids: ReadableArray, promise: Promise) = answer(promise) {
-        Pictures.ofApps(context, List(ids.size()) { ids.getString(it).orEmpty() })?.let(::describe)
+        Pictures.ofApps(context, ids(ids))?.let(::describe)
     }
 
     private val photo = Asking(PickVisualMedia()) { uri: Uri?, promise ->

@@ -62,6 +62,12 @@ export type Past = {
   apps: { id: string; time: number }[];
 };
 
+export type Total = {
+  date: string;
+  /** Milliseconds */
+  time: number;
+};
+
 export type History = {
   /** First to last. It ends with today so far. Days nobody knows about aren't in it. */
   days: Past[];
@@ -92,6 +98,8 @@ export interface Spec extends TurboModule {
   getDays(from: string, to: string): Promise<Day>;
   /** How long each day was, in all or in some apps. */
   getHistory(apps: string[] | null): Promise<History>;
+  /** The same without what's in the days, which is quicker. */
+  getTotals(apps: string[] | null): Promise<Total[]>;
   /** Every app that can be opened, by name. */
   getApps(): Promise<App[]>;
 

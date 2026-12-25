@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Offline, { type App } from '../specs/NativeOffline';
 import { settle, withoutGiven } from './given';
+import { readGoals, withoutGoal, type Goals } from './streaks';
 import { categoryIcons } from './icons';
 import { colorNames, isColor, type Color, type ColorName } from './theme';
 
@@ -21,13 +22,16 @@ export type Sorted = {
   apps: Record<string, string>;
   /** Of apps that were given one. */
   colors: Record<string, Color>;
+  goals: Goals;
 };
+
+const NOTHING: Sorted = { categories: [], apps: {}, colors: {}, goals: {} };
 
 export function read(saved: string): Sorted {
   try {
-    const { categories, apps, colors } = JSON.parse(saved);
+    const { categories, apps, colors, goals } = JSON.parse(saved);
     if (!Array.isArray(categories) || typeof apps !== 'object') throw new Error('Not ours');
-    const sorted = withoutGiven({ categories, apps: apps ?? {}, colors: colors ?? {} });
+    const sorted = withoutGiven({ categories, apps: apps ?? {}, colors: colors ?? {}, goals: readGoals(goals) });
     return {
       ...sorted,
       colors: Object.fromEntries(Object.entries(sorted.colors).filter(([, color]) => isColor(color))),
@@ -40,7 +44,7 @@ export function read(saved: string): Sorted {
       })),
     };
   } catch {
-    return { categories: [], apps: {}, colors: {} };
+    return NOTHING;
   }
 }
 
@@ -67,11 +71,12 @@ export const save = (sorted: Sorted, category: Category): Sorted => ({
     : [...sorted.categories, category],
 });
 
-/** Its apps are left without one. */
-export const remove = ({ categories, apps, ...rest }: Sorted, id: string): Sorted => ({
+/** Its apps are left without one, and its goal goes too. */
+export const remove = ({ categories, apps, goals, ...rest }: Sorted, id: string): Sorted => ({
   ...rest,
   categories: categories.filter(category => category.id !== id),
   apps: Object.fromEntries(Object.entries(apps).filter(([, category]) => category !== id)),
+  goals: withoutGoal(goals, id),
 });
 
 /** Gives an app a colour of its own, or takes it back. */
@@ -94,7 +99,7 @@ const CategoriesContext = createContext<{
   loadApps: () => void;
   /** The colours that apps have for now: those without a chosen one, whose icon has none either. The same on every page. */
   lent: RefObject<Record<string, Color>>;
-}>({ sorted: { categories: [], apps: {}, colors: {} }, change() {}, loadApps() {}, lent: { current: {} } });
+}>({ sorted: NOTHING, change() {}, loadApps() {}, lent: { current: {} } });
 export const useCategories = () => useContext(CategoriesContext);
 
 export function CategoriesProvider({ children }: { children: ReactNode }) {

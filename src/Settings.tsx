@@ -21,15 +21,8 @@ export function Settings({ theme, onTheme }: { theme: string; onTheme: (theme: s
 
   return (
     <Page title="Settings">
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => open({ name: 'categories' })}
-        style={({ pressed }) => [styles.card, styles.link, { backgroundColor: pressed ? colors.control : colors.card }]}
-      >
-        <Icon name="categories" size={22} color={colors.text} />
-        <Text style={[styles.heading, styles.linkText, { color: colors.text }]}>Categories</Text>
-        <Icon name="more" size={20} color={colors.muted} />
-      </Pressable>
+      <Link icon="goals" title="Goals" onPress={() => open({ name: 'goals' })} />
+      <Link icon="categories" title="Categories" onPress={() => open({ name: 'categories' })} />
       <Card icon="theme" title="Theme">
         <Segments label="Theme" options={{ System: 'phone', Light: 'light', Dark: 'dark' }} value={theme} onChange={onTheme} />
       </Card>
@@ -71,6 +64,22 @@ export function Settings({ theme, onTheme }: { theme: string; onTheme: (theme: s
         </>
       )}
     </Page>
+  );
+}
+
+/** To a page of its own. */
+function Link({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, styles.link, { backgroundColor: pressed ? colors.control : colors.card }]}
+    >
+      <Icon name={icon} size={22} color={colors.text} />
+      <Text style={[styles.heading, styles.linkText, { color: colors.text }]}>{title}</Text>
+      <Icon name="more" size={20} color={colors.muted} />
+    </Pressable>
   );
 }
 

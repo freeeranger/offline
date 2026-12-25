@@ -7,6 +7,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // Dates are written as 2026-12-24 and never have a time, so they're handled as if everyone was in Greenwich.
 const read = (date: string) => new Date(`${date}T00:00:00Z`);
 export const plus = (date: string, days: number) => new Date(read(date).getTime() + days * DAY).toISOString().slice(0, 10);
+/** As the phone's clock has it. */
+export function dateNow(): string {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+}
 /** From Monday, which is 0. */
 export const weekday = (date: string) => (read(date).getUTCDay() + 6) % 7;
 

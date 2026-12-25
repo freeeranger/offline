@@ -24,7 +24,7 @@ android {
         minSdk = 31
         targetSdk = 37
         // Raise this for every build that's published, on either channel. It's also the number after "-nightly.".
-        versionCode = 15
+        versionCode = 17
         versionName = (JsonSlurper().parse(file("../../package.json")) as Map<*, *>)["version"] as String
     }
 

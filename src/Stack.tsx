@@ -12,6 +12,7 @@ export function Stack({
   length,
   thick,
   across = false,
+  room = 0,
 }: {
   /** In the order they're shown. */
   parts: Piece[];
@@ -21,16 +22,24 @@ export function Stack({
   thick?: number;
   /** From left to right, instead of from top to bottom. */
   across?: boolean;
+  /** How much could still be added, which is left empty at the end. */
+  room?: number;
 }) {
   const colors = useColors();
   const least = across ? 6 : 4;
-  const { shown, rest } = pieces(parts, whole, length, least);
-  const all: Piece[] = rest > 0 && (rest * length) / whole >= 1 ? [...shown, { id: '', time: rest, color: colors.rest }] : shown;
+  const full = whole + room;
+  const { shown, rest } = pieces(parts, full, length, least);
+  const empty = Math.min(room, rest);
+  const ends = [
+    { id: '', time: rest - empty, color: colors.rest },
+    { id: 'empty', time: empty, color: colors.control },
+  ];
+  const all: Piece[] = [...shown, ...ends.filter(({ time }) => time > 0 && (time * length) / full >= 1)];
   return (
     <View style={across ? [styles.across, { width: length, height: thick }] : [styles.down, { height: length, width: thick }]}>
       {all.map(({ id, time, color, icon }) => (
         <View key={id} style={[across ? styles.wide : styles.high, { flexGrow: time, backgroundColor: color }]}>
-          {icon && across && (length * time) / whole > ICON + 14 && <Icon name={icon} size={ICON} color={inkOn(color)} />}
+          {icon && across && (length * time) / full > ICON + 14 && <Icon name={icon} size={ICON} color={inkOn(color)} />}
         </View>
       ))}
     </View>

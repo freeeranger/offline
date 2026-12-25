@@ -4,10 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Offline, { type Day } from '../specs/NativeOffline';
 import { useBreakdown } from './breakdown';
 import { Button, Icon, IconButton } from './controls';
+import { dateNow } from './days';
+import { Flame } from './Flame';
+import { ALL, goalOn, minutes } from './streaks';
 import { useNavigation } from './navigation';
 import { Stack } from './Stack';
-import { fonts, useColors } from './theme';
-import { MINUTE, parts, spoken } from './time';
+import { fonts, hexOf, useColors } from './theme';
+import { MINUTE, parts, short, spoken } from './time';
+import { useCategories } from './useCategories';
+import { useMainGoal } from './useGoals';
 import { useKeptFresh } from './useKeptFresh';
 
 export function Home() {
@@ -32,10 +37,33 @@ export function Home() {
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.middle}>{access ? time !== undefined && <Today time={time} day={day} onPress={() => open({ name: 'day' })} /> : <AskForAccess />}</View>
+      {access && <Streak />}
       <View style={[styles.settings, { top: insets.top + 10, right: insets.right + 16 }]}>
         <IconButton icon="settings" label="Settings" onPress={() => open({ name: 'settings' })} />
       </View>
     </View>
+  );
+}
+
+/** The fire, if there's one. It opens the goals. */
+function Streak() {
+  const colors = useColors();
+  const { open } = useNavigation();
+  const insets = useSafeAreaInsets();
+  const { sorted } = useCategories();
+  const main = useMainGoal();
+  // It's known in a moment, so it doesn't go from out to lit.
+  if (!main && Object.keys(sorted.goals).length > 0) return null;
+  const days = main?.standing.streak ?? 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={days > 0 ? `Goals, ${days} ${days === 1 ? 'day' : 'days'} in a row` : 'Goals'}
+      onPress={() => open({ name: 'goals' })}
+      style={({ pressed }) => [styles.streak, { top: insets.top - 8, left: insets.left + 2 }, pressed && styles.pressed]}
+    >
+      <Flame days={days} height={84} color={main?.category && hexOf(colors, main.category.color)} />
+    </Pressable>
   );
 }
 
@@ -49,6 +77,8 @@ const GAP = 0.14;
 function Today({ time, day, onPress }: { time: number; day?: Day; onPress: () => void }) {
   const colors = useColors();
   const { width, height } = useWindowDimensions();
+  const { goals } = useCategories().sorted;
+  const left = goals[ALL] && goalOn(goals[ALL], dateNow()) - minutes(time);
   const shown = parts(time);
   const ems = shown.reduce((sum, { value, unit }) => sum + value.length * DIGIT + UNIT_WIDTH[unit], (shown.length - 1) * GAP);
   const size = Math.floor(Math.min((width - 48) / ems, height * 0.4, 136));
@@ -56,7 +86,7 @@ function Today({ time, day, onPress }: { time: number; day?: Day; onPress: () =>
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${spoken(time)} of screen time today`}
+      accessibilityLabel={`${spoken(time)} of screen time today${left === undefined ? '' : `, ${spoken(Math.abs(left) * MINUTE)} ${left < 0 ? 'over' : 'left'}`}`}
       accessibilityHint="Shows which apps"
       hitSlop={24}
       onPress={onPress}
@@ -71,17 +101,17 @@ function Today({ time, day, onPress }: { time: number; day?: Day; onPress: () =>
           </Text>
         ))}
       </View>
-      <Split day={day} length={Math.min(width - 88, 340)} />
+      <Split day={day} length={Math.min(width - 88, 340)} room={Math.max(0, left ?? 0) * MINUTE} />
       <View style={styles.caption}>
-        <Text style={[styles.captionText, { color: colors.muted }]}>today</Text>
+        <Text style={[styles.captionText, { color: colors.muted }]}>{left === undefined ? 'today' : `${short(Math.abs(left) * MINUTE)} ${left < 0 ? 'over' : 'left'} today`}</Text>
         <Icon name="more" size={20} color={colors.muted} />
       </View>
     </Pressable>
   );
 }
 
-/** What the day went to, in the colours of the day's page. */
-function Split({ day, length }: { day?: Day; length: number }) {
+/** What the day went to, in the colours of the day's page, and how much of the goal is left. */
+function Split({ day, length, room }: { day?: Day; length: number; room: number }) {
   const find = useBreakdown();
   const seen = useRef(new Animated.Value(0)).current;
   const here = day !== undefined && day.total >= MINUTE;
@@ -92,7 +122,7 @@ function Split({ day, length }: { day?: Day; length: number }) {
   return (
     // There from the start, so that nothing moves when it is.
     <Animated.View style={[styles.split, { opacity: seen }]}>
-      {here && <Stack across parts={slices} whole={day.total} length={length} thick={THICK} />}
+      {here && <Stack across parts={slices} whole={day.total} length={length} thick={THICK} room={room} />}
     </Animated.View>
   );
 }
@@ -123,6 +153,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   settings: { position: 'absolute' },
+  streak: { position: 'absolute' },
   today: { alignItems: 'center' },
   time: { flexDirection: 'row', alignItems: 'baseline' },
   value: { fontFamily: fonts.bold, includeFontPadding: false },

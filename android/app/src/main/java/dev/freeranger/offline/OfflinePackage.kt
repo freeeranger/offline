@@ -10,6 +10,8 @@ class OfflinePackage : BaseReactPackage() {
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
         if (name == NativeOfflineSpec.NAME) OfflineModule(reactContext) else null
 
+    override fun createViewManagers(reactContext: ReactApplicationContext) = listOf(FlameManager())
+
     override fun getReactModuleInfoProvider() = ReactModuleInfoProvider {
         val name = NativeOfflineSpec.NAME
         mapOf(
