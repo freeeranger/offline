@@ -79,5 +79,46 @@ class ScreenTimeTest {
     @Test fun sideBySideCountsOnce() =
         assertEquals(300, day(screen(1100, on), up(1100, "a/x"), up(1200, "b/x"), gone(1300, "b/x"), gone(1400, "a/x"), screen(1400, off)).total)
 
+    private val car = "com.google.android.projection.gearhead/CarVirtualDeviceActivity"
+
+    @Test fun drivingWithTheScreenOff() {
+        val day = day(screen(1100, on), up(1110, "home/x"), up(1120, car), screen(1150, off), gone(1151, "home/x"), up(1160, car), gone(1900, car))
+        assertEquals(listOf(0L, 40L, 10L), listOf(day.total, day.home, day.lock))
+        assertEquals(setOf("home"), day.apps.keys)
+    }
+
+    @Test fun drivingWithTheScreenOn() {
+        val day = day(screen(1100, on), up(1100, "home/x"), up(1120, car), gone(1200, "home/x"), up(1200, "a/x"), gone(1300, "a/x"), up(1300, "home/x"), screen(1500, off))
+        assertEquals(listOf(100L, 300L, 0L), listOf(day.total, day.home, day.lock))
+        assertEquals(mapOf("a" to 100L, "home" to 300L), day.apps)
+    }
+
+    /** From midnight at 0, as these take longer than the others. */
+    private fun long(until: Long, vararg events: Triple<Int, Int, String>) = ScreenTime.add(
+        events.asSequence().map { (at, type, what) -> Entry(at.toLong(), type, what.substringBefore('/'), what.substringAfter('/')) }, 0, until, "home",
+    )
+
+    @Test fun anAppOnTheCarsScreen() {
+        // It stays there when the phone comes on, and is only on the phone from when it's opened there.
+        val day = long(100_000, screen(0, on), screen(1000, off), up(2000, "a/car"), screen(20_000, on), up(30_000, "a/x"), gone(35_000, "a/x"), screen(50_000, off))
+        assertEquals(mapOf("a" to 5000L), day.apps)
+        assertEquals(listOf(5000L, 26_000L), listOf(day.total, day.lock))
+    }
+
+    @Test fun screensaver() {
+        val day = long(100_000, screen(0, on), up(0, "a/x"), screen(1000, off), gone(1001, "a/x"), up(1100, "clock/dream"), screen(90_000, on), gone(90_050, "clock/dream"), up(90_050, "a/x"), screen(91_050, off))
+        assertEquals(mapOf("a" to 2000L), day.apps)
+        assertEquals(2000, day.total)
+    }
+
+    @Test fun comesUpJustBeforeTheScreen() {
+        val day = long(10_000, screen(0, on), screen(100, off), up(4000, "call/x"), screen(4200, on), gone(9200, "call/x"), screen(9200, off))
+        assertEquals(mapOf("call" to 5000L), day.apps)
+        assertEquals(listOf(5000L, 100L), listOf(day.total, day.lock))
+    }
+
+    @Test fun goneAgainBeforeTheScreen() =
+        assertEquals(0, long(10_000, screen(0, on), screen(100, off), up(4000, "a/x"), gone(4100, "a/x"), screen(4200, on), screen(9200, off)).total)
+
     @Test fun nothingInTheLog() = assertEquals(0, add())
 }

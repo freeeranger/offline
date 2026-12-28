@@ -142,6 +142,51 @@ class HistoryTest {
         assertTrue(File(Uri.parse(found.icon).path!!).name.startsWith("chat-"))
     }
 
+    /** As 1.5.0-nightly.17 left it. */
+    private fun older(vararg days: Triple<Long, Long, Map<String, Long>>) {
+        val db = app.openOrCreateDatabase("history.db", android.content.Context.MODE_PRIVATE, null)
+        db.execSQL("CREATE TABLE day (date TEXT PRIMARY KEY, total INTEGER NOT NULL, home INTEGER NOT NULL, lock INTEGER NOT NULL) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE time (date TEXT, app TEXT, time INTEGER NOT NULL, PRIMARY KEY (date, app)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE app (id TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID")
+        for ((ago, total, apps) in days) {
+            db.execSQL("INSERT INTO day VALUES (?, ?, 0, 0)", arrayOf<Any>("${today.minusDays(ago)}", total * 60_000))
+            for ((id, time) in apps) {
+                db.execSQL("INSERT INTO time VALUES (?, ?, ?)", arrayOf<Any>("${today.minusDays(ago)}", id, time * 60_000))
+                db.execSQL("INSERT OR REPLACE INTO app VALUES (?, ?)", arrayOf(id, "The $id"))
+            }
+        }
+        db.version = 1
+        db.close()
+    }
+
+    @Test fun countsAgainWhatAndroidRemembers() {
+        // Hours of driving in each. Android has forgotten the first by now, and the second began before its log does.
+        older(Triple(6, 200, mapOf("chat" to 10)), Triple(3, 200, mapOf("chat" to 30)), Triple(2, 200, mapOf("chat" to 20, "maps" to 90)), Triple(1, 200, mapOf("maps" to 15)))
+        use(3, "chat", 30)
+        use(2, "chat", 20)
+        use(1, "maps", 15)
+        history.record(today)
+        assertEquals(mapOf(6L to 200L, 3L to 200L, 2L to 20L, 1L to 15L, 0L to 0L), times())
+        // A screensaver, by the looks of it.
+        assertEquals(0L, times("maps")[2])
+        history.record(today)
+        assertEquals(20L, times()[2])
+    }
+
+    @Test fun keepsAppsThatAreGoneWhenCountingAgain() {
+        // Uninstalled since, and so out of Android's log: that only has the screen being on.
+        older(Triple(2, 200, mapOf("chat" to 20, "game" to 40)))
+        use(3, "chat", 1)
+        use(2, "chat", 20)
+        val from = today.minusDays(2).atStartOfDay(ZoneId.systemDefault()).plusHours(5).toInstant().toEpochMilli()
+        log.addEvent("android", from, Event.SCREEN_INTERACTIVE)
+        log.addEvent("android", from + 45 * 60_000, Event.SCREEN_NON_INTERACTIVE)
+        history.record(today)
+        val day = history.between(today.minusDays(2), today.minusDays(2), today)
+        assertEquals(listOf(60L, 5L), listOf(day.total / 60_000, day.lock / 60_000))
+        assertEquals(listOf("The game" to 40L, "The chat" to 20L), day.apps.map { (app, time) -> app.name to time / 60_000 })
+    }
+
     @Test fun waitsForAccess() {
         shadowOf(app.getSystemService(AppOpsManager::class.java))
             .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_IGNORED)

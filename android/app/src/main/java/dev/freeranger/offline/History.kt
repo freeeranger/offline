@@ -23,16 +23,20 @@ internal class Past(val date: LocalDate, val time: Long, val apps: List<Pair<Str
 /**
  * How long each day was, kept for good: Android forgets after a week or so. A day is written down once it's over. Today is
  * always read from Android.
+ *
+ * Each day has which way of counting it went by. When that gets better, the days that Android still remembers are counted again.
  */
-internal class History private constructor(private val context: Context) : SQLiteOpenHelper(context, "history.db", null, 1) {
+internal class History private constructor(private val context: Context) : SQLiteOpenHelper(context, "history.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE day (date TEXT PRIMARY KEY, total INTEGER NOT NULL, home INTEGER NOT NULL, lock INTEGER NOT NULL) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE day (date TEXT PRIMARY KEY, total INTEGER NOT NULL, home INTEGER NOT NULL, lock INTEGER NOT NULL, counting INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE time (date TEXT, app TEXT, time INTEGER NOT NULL, PRIMARY KEY (date, app)) WITHOUT ROWID")
         // What they were called, for when they've been uninstalled.
         db.execSQL("CREATE TABLE app (id TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        if (from < 2) db.execSQL("ALTER TABLE day ADD COLUMN counting INTEGER NOT NULL DEFAULT 1")
+    }
 
     /** Writes down the days that are over, as far back as Android remembers. */
     @Synchronized
@@ -54,14 +58,21 @@ internal class History private constructor(private val context: Context) : SQLit
     }
 
     private fun has(db: SQLiteDatabase, date: LocalDate) =
-        db.rawQuery("SELECT 1 FROM day WHERE date = ?", arrayOf("$date")).use { it.moveToFirst() }
+        db.rawQuery("SELECT 1 FROM day WHERE date = ? AND counting = $COUNTING", arrayOf("$date")).use { it.moveToFirst() }
 
+    /** Also over what's there, from an older way of counting. */
     private fun write(db: SQLiteDatabase, date: LocalDate, day: Day) {
-        db.execSQL("INSERT INTO day VALUES (?, ?, ?, ?)", arrayOf<Any>("$date", day.total, day.home, day.lock))
-        for ((id, time) in day.apps) {
-            val app = Apps.find(context, id) ?: continue
+        val old = db.rawQuery("SELECT app, time FROM time WHERE date = ?", arrayOf("$date")).use { row -> row.all { it.getString(0) to it.getLong(1) } }.toMap()
+        // Android's log loses an app when it's uninstalled, and has the time in it as if there was nothing but the lock screen.
+        val gone = old.filterKeys { it !in day.apps && Apps.find(context, it) == null }
+        val lost = minOf(gone.values.sum(), day.lock)
+        db.execSQL("INSERT OR REPLACE INTO day VALUES (?, ?, ?, ?, ?)", arrayOf<Any>("$date", day.total + lost, day.home, day.lock - lost, COUNTING))
+        db.execSQL("DELETE FROM time WHERE date = ?", arrayOf("$date"))
+        for ((id, time) in day.apps + gone) {
+            val app = Apps.find(context, id)
+            if (app == null && id !in old) continue
             db.execSQL("INSERT INTO time VALUES (?, ?, ?)", arrayOf<Any>("$date", id, time))
-            db.execSQL("INSERT OR REPLACE INTO app VALUES (?, ?)", arrayOf(id, app.name))
+            if (app != null) db.execSQL("INSERT OR REPLACE INTO app VALUES (?, ?)", arrayOf(id, app.name))
         }
     }
 
@@ -135,6 +146,9 @@ internal class History private constructor(private val context: Context) : SQLit
 
     companion object {
         private const val MINUTE = 60_000L
+
+        /** Raise it when [ScreenTime.add] counts differently. 2: nothing in the car, and no screensavers. */
+        private const val COUNTING = 2
 
         @Volatile private var only: History? = null
 

@@ -5,6 +5,8 @@ Shows today's screen time, big, in the middle of the screen. Android 12 and late
 - **Get it:** https://apps.t.freeranger.dev/offline-nightly.apk. From then on it updates itself.
 - The number is the time spent in apps since midnight, like Android's own Digital Wellbeing. The home and lock screen aren't in
   it: the day page says how long those were.
+- Neither is what isn't on the phone's own screen while it's on: Android Auto, which is up in the car for the whole drive, and
+  screensavers.
 - The strip under it is what the day went to, in the same colours as everywhere else.
 - The longest bar of a day is as long as there's room for and the others go by that one. The percentage is of the whole day.
 - Tapping it shows the day by category and app: the time each was in front, while the screen was on, and how much of the whole
@@ -43,7 +45,7 @@ Shows today's screen time, big, in the middle of the screen. Android 12 and late
 | `src/streaks.ts` | What a goal is, when it's met and what counts as a streak. They're saved with the categories, and `useGoals.tsx` keeps them up to date |
 | `src/navigation.tsx` | Opening and closing pages, and following the back gesture |
 | `specs/NativeOffline.ts` | What JavaScript can ask of Android. React Native generates the bridge from it |
-| `android/app/src/main/java/` | The answers: `OfflineModule.kt`, `ScreenTime.kt` (the counting), `History.kt` (the days that are over, in a database), `Apps.kt` (names, pictures, their colours, and kinds), `Pictures.kt` (what the eyedropper reads from), `BackGesture.kt`, `Flames.kt`, `Theme.kt` |
+| `android/app/src/main/java/` | The answers: `OfflineModule.kt`, `ScreenTime.kt` (the counting), `History.kt` (the days that are over, in a database; raise `COUNTING` there when the counting changes, and it counts the days Android remembers again), `Apps.kt` (names, pictures, their colours, and kinds), `Pictures.kt` (what the eyedropper reads from), `BackGesture.kt`, `Flames.kt`, `Theme.kt` |
 | `scripts/flames.mjs` | Draws the fire, frame by frame. After changing it, run `npm run flames`. `Flames.kt` shows it in any colour, and `src/Flame.tsx` puts the number in |
 | `scripts/tailwind.mjs` | Makes `src/tailwind.ts`. After updating Tailwind, run `npm run colors` |
 | `scripts/icons.mjs` | The icons, from Hugeicons only. Add a line there and run `npm run icons` |

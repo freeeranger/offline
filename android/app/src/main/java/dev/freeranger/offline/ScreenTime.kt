@@ -20,6 +20,15 @@ internal class Entry(val at: Long, val type: Int, val app: String = "", val scre
 
 /** Reads and adds up the log Android keeps for a few days. */
 internal object ScreenTime {
+    /**
+     * Android Auto. For as long as the phone is in the car it's up on the car's screen, and the log doesn't say on which
+     * screen something is.
+     */
+    private const val CAR = "com.google.android.projection.gearhead"
+
+    /** An app that comes up together with the screen may be in the log just before it. */
+    private const val JUST = 5_000L
+
     fun allowed(context: Context): Boolean {
         val ops = context.getSystemService(AppOpsManager::class.java)
         return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
@@ -66,6 +75,8 @@ internal object ScreenTime {
         // An app is up while any of its screens is. More than one app can be, side by side.
         val screens = HashMap<String, MutableSet<String>>()
         val upSince = HashMap<String, Long>()
+        // What came up while the screen was off, and when. It isn't on this screen: it's a screensaver, or in the car.
+        val unseen = HashMap<String, Long>()
 
         /** Counts the time since the last entry as what was going on during it. */
         fun pass(at: Long) {
@@ -81,12 +92,15 @@ internal object ScreenTime {
 
         fun close(app: String, at: Long) {
             screens.remove(app)
+            unseen.remove(app)
             val time = at - maxOf(upSince.remove(app) ?: return, from)
             if (time > 0) apps[app] = (apps[app] ?: 0) + time
         }
 
         fun off(at: Long) {
             upSince.keys.toList().forEach { close(it, at) }
+            screens.clear()
+            unseen.clear()
             on = false
         }
 
@@ -99,16 +113,21 @@ internal object ScreenTime {
                 continue
             }
             pass(entry.at)
+            if (entry.app == CAR) continue
             when (entry.type) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> {
                     screens.getOrPut(entry.app) { HashSet() }.add(entry.screen)
-                    upSince.putIfAbsent(entry.app, entry.at)
+                    if (on == false) unseen[entry.app] = entry.at else upSince.putIfAbsent(entry.app, entry.at)
                 }
                 UsageEvents.Event.ACTIVITY_PAUSED -> {
                     val up = screens[entry.app]
                     if (up != null && up.remove(entry.screen) && up.isEmpty()) close(entry.app, entry.at)
                 }
-                UsageEvents.Event.SCREEN_INTERACTIVE -> on = true
+                UsageEvents.Event.SCREEN_INTERACTIVE -> {
+                    for ((app, at) in unseen) if (entry.at - at <= JUST) upSince[app] = entry.at else screens.remove(app)
+                    unseen.clear()
+                    on = true
+                }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> {
                     // The first the log knows: it was on from before.
                     if (on == null) locked += unsure
